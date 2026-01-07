@@ -1,0 +1,39 @@
+import os
+from flask import Flask, request
+import alpaca_trade_api as tradeapi
+
+app = Flask(__name__)
+
+# Alpaca Paper Trading Credentials
+API_KEY = os.environ.get('ALPACA_KEY')
+API_SECRET = os.environ.get('ALPACA_SECRET')
+BASE_URL = "https://paper-api.alpaca.markets" # Important: Paper URL
+
+alpaca = tradeapi.REST(API_KEY, API_SECRET, BASE_URL, api_version='v2')
+
+@app.route('/webhook', methods=['POST'])
+def webhook():
+    data = request.json
+    
+    # Extract data from TradingView Alert
+    ticker = data.get('ticker')
+    side = data.get('action') # 'buy' or 'sell'
+    qty = data.get('quantity', 1)
+
+    try:
+        # Submit the order to Alpaca Paper Trading
+        order = alpaca.submit_order(
+            symbol=ticker,
+            qty=qty,
+            side=side,
+            type='market',
+            time_in_force='gtc'
+        )
+        print(f"Paper Trade Success: {side} {qty} shares of {ticker}")
+        return {"status": "success", "order_id": order.id}, 200
+    except Exception as e:
+        print(f"Error: {e}")
+        return {"status": "error", "message": str(e)}, 500
+
+if __name__ == '__main__':
+    app.run(port=80)
